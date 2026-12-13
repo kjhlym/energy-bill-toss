@@ -17,14 +17,14 @@
 npm install
 npm run dev        # 로컬 브라우저 개발 서버 (http://localhost:5173)
 npm test           # 계산 회귀 테스트 17건 (네트워크 불필요)
-npm run build      # 웹 번들(dist/) + 앱인토스 번들(energy-bill-toss.ait) 생성
+npm run build      # 웹 번들(dist/) + 앱인토스 번들(energy-bill-kr.ait) 생성
 ```
 
 - Node.js 20.19 이상이 필요합니다.
 - `npm run dev` 는 일반 브라우저에서도 열립니다. 다만 **광고·토스 로그인 같은 SDK 기능은 토스 앱(또는 QR 테스트)에서만** 동작합니다.
 - `npm run build` 결과물
   - `dist/` — 웹 번들 (Vite 산출물, `rates.json` 포함)
-  - `energy-bill-toss.ait` — 앱인토스 콘솔에 업로드하는 번들 파일
+  - `energy-bill-kr.ait` — 앱인토스 콘솔에 업로드하는 번들 파일
 
 ## 2. 저장소 구조
 
@@ -130,18 +130,19 @@ git add public/rates.json src/rates.default.js && git commit -m "rates: 2027년 
 ## 4. 앱인토스 콘솔 연동 · 배포
 
 1. [앱인토스 개발자센터](https://developers-apps-in-toss.toss.im) → 콘솔에서 새 앱을 등록합니다.
-   - 앱 이름(예: `energy-bill-toss`)을 **`apps-in-toss.config.ts`의 `appName`과 똑같이** 맞춰야 업로드됩니다.
+   - appName을 **`apps-in-toss.config.ts`의 `appName`(`energy-bill-kr`)과 똑같이** 입력해야 업로드됩니다.
+     콘솔은 appName에 `Toss`/`Apps-in-Toss`가 들어간 이름을 거부하므로(2026-12-14 확인) `energy-bill-toss` 대신 `energy-bill-kr`로 등록했습니다. 표시 이름은 `전기·가스 계산기`입니다.
    - 이름을 바꾸려면 `apps-in-toss.config.ts`의 `appName`과 `package.json`의 `name`을 함께 수정하세요.
 2. 앱 정보(이름·아이콘·카테고리·설명)를 입력하고 **인앱 광고** 메뉴에서 광고 그룹 ID 2개(전면형/보상형)를 발급받습니다.
 3. 번들을 만듭니다.
 
    ```bash
-   npm run build     # → energy-bill-toss.ait
+   npm run build     # → energy-bill-kr.ait
    ```
 
-4. 콘솔 > **출시하기 → 번들 업로드**에 `energy-bill-toss.ait`를 올립니다.
+4. 콘솔 > **출시하기 → 번들 업로드**에 `energy-bill-kr.ait`를 올립니다.
 5. 발급되는 **QR 코드**를 토스 앱으로 스캔해 실제 기기에서 확인합니다.
-   (딥링크: `intoss-private://energy-bill-toss`. 로컬 개발 서버 테스트는 `intoss://energy-bill-toss`)
+   (딥링크: `intoss-private://energy-bill-kr`. 로컬 개발 서버 테스트는 `intoss://energy-bill-kr`)
 6. 테스트를 마치고 **출시 요청**을 보냅니다. CLI 배포를 쓰려면 `npm run deploy` (`ait deploy`).
 
 ### 광고 그룹 ID 연결
@@ -182,7 +183,7 @@ npm run build
 | --- | --- | --- |
 | 계산 회귀(원본 프로토타입 대조) | `npm test` | 17건 통과 |
 | 웹 번들 빌드 | `npm run build:web` | `dist/` 생성 (JS 25.3kB + 지연 로드 SDK 65kB, CSS 7.2kB) |
-| 앱인토스 번들 | `npm run build` | `energy-bill-toss.ait` 생성 (39kB, `rates.json` 포함) |
+| 앱인토스 번들 | `npm run build` | `energy-bill-kr.ait` 생성 (39kB, `rates.json` 포함) |
 
 기준값 예시(2026년 12월 단가, 저압·동계 350kWh): 전기 **70,640원**, 서울 80㎥ 도시가스 **85,970원**,
 전기히터 2kW·하루 4시간 추가 시 전기 **+88,110원** vs 같은 열량 가스 **+25,188원**.
