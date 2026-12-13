@@ -45,6 +45,9 @@ html, body {
   font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+  /* 한글이 단어 중간에서 끊기지 않게 합니다(제목·버튼이 두 줄로 넘어가던 문제). */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .wrap {
   max-width: 720px;
@@ -53,16 +56,24 @@ html, body {
 }
 header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: 6px 12px;
   margin-bottom: 10px;
 }
+header > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
 .title {
-  font-size: 20px;
+  /* 360~390px 폰에서 '겨울 난방·전기요금 계산기'가 한 줄에 들어가도록 폭에 맞춰 줄입니다. */
+  font-size: clamp(16px, 4.6vw, 20px);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
   margin: 0;
+  white-space: nowrap;
 }
 .sub {
   font-size: 12px;
@@ -84,7 +95,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   font-size: 11px;
   color: var(--muted);
   background: var(--surface);
@@ -92,6 +103,10 @@ header {
   border-radius: 10px;
   padding: 7px 10px;
   margin-bottom: 12px;
+}
+.rates-bar #rates-status {
+  min-width: 0;
+  line-height: 1.4;
 }
 .rates-bar .dot {
   display: inline-block;
@@ -112,6 +127,8 @@ header {
   font-weight: 700;
   padding: 2px 4px;
   cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 /* 요약 카드 */
@@ -125,9 +142,10 @@ header {
 }
 .summary-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
 }
 .summary-label {
   font-size: 13px;
@@ -136,9 +154,11 @@ header {
 }
 .summary-total {
   font-family: "JetBrains Mono", Pretendard, monospace;
-  font-size: 28px;
+  /* 320px 폰에서도 '156,610원'이 한 줄에 들어가도록 */
+  font-size: clamp(22px, 7vw, 28px);
   font-weight: 800;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 .summary-split {
   display: grid;
@@ -168,11 +188,11 @@ header {
   margin-top: 4px;
 }
 
-/* 탭 */
+/* 탭: 3개 버튼 이름이 360px 폰에서도 한 줄로 읽히도록 폭에 맞춰 글자를 줄입니다. */
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   background: var(--surface-2);
   padding: 4px;
   border-radius: 12px;
@@ -183,11 +203,14 @@ header {
   background: transparent;
   color: var(--muted);
   font-family: inherit;
-  font-size: 13px;
+  font-size: clamp(10.5px, 3.35vw, 13px);
   font-weight: 700;
-  padding: 10px 6px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  padding: 10px 2px;
   border-radius: 9px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.15s, color 0.15s;
 }
 .tab-btn.active {
@@ -227,9 +250,9 @@ header {
   background: var(--surface-2);
   color: var(--muted);
   font-family: inherit;
-  font-size: 12px;
+  font-size: clamp(11px, 3.1vw, 12px);
   font-weight: 700;
-  padding: 9px 8px;
+  padding: 9px 6px;
   border-radius: 9px;
   cursor: pointer;
 }
@@ -240,14 +263,16 @@ header {
 }
 .input-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   margin-bottom: 10px;
 }
 .input-row label {
   font-size: 13px;
   font-weight: 600;
+  min-width: 0;
 }
 .num-box {
   display: flex;
@@ -257,9 +282,10 @@ header {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 6px 10px;
+  flex: 0 0 auto;
 }
 .num-box input {
-  width: 90px;
+  width: 84px;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -273,6 +299,7 @@ header {
   font-size: 12px;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
 }
 input[type="range"] {
   width: 100%;
@@ -296,7 +323,9 @@ input[type="range"] {
 .t3 { background: var(--danger); }
 .tier-legend {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 2px 8px;
   font-size: 11px;
   color: var(--muted);
   margin-bottom: 10px;
@@ -441,6 +470,169 @@ input[type="range"] {
   line-height: 1.5;
   margin-top: 8px;
 }
+
+/* 고지서 사진 인식 */
+.ocr-card {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.ocr-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.ocr-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.ocr-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ocr-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 4px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ocr-btn.primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+.ocr-btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.ocr-progress {
+  margin-top: 10px;
+}
+.ocr-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.ocr-bar span {
+  display: block;
+  height: 100%;
+  width: 5%;
+  border-radius: 99px;
+  background: var(--gas);
+  transition: width 0.25s ease;
+}
+.ocr-progress-text {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.ocr-result {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ocr-ok {
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--ok);
+}
+.ocr-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ocr-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.ocr-list li span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ocr-list li b {
+  font-family: "JetBrains Mono", Pretendard, monospace;
+  font-size: 13px;
+}
+.ocr-list li em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.ocr-hint,
+.ocr-msg {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ocr-msg.warn {
+  color: var(--danger);
+}
+.ocr-text {
+  margin-top: 8px;
+}
+.ocr-text summary {
+  font-size: 11px;
+  color: var(--elec);
+  cursor: pointer;
+}
+.ocr-text pre {
+  margin: 6px 0 0;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 10.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  color: var(--muted);
+}
+/* 사진에서 채운 값 표시 */
+.ocr-tag {
+  display: block;
+  width: fit-content;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--gas);
+  background: var(--gas-soft);
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+.ocr-tag[hidden] {
+  display: none;
+}
+.input-row.is-ocr .num-box {
+  border-color: var(--gas);
+  border-style: dashed;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -451,4 +643,14 @@ input[type="range"] {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+.ocr-thumb {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-top: 8px;
 }

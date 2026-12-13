@@ -7,7 +7,10 @@
 - 요금 단가표를 **`public/rates.json` 한 파일로 분리** — 단가가 바뀌면 JSON만 고치면 됩니다
 - 네트워크가 없거나 단가 파일을 못 읽어도 **내장 기본값으로 즉시 계산** (앱이 멈추지 않습니다)
 - 전면형·보상형 **광고 연동 어댑터** 포함 (`src/ads.js`), 광고가 없어도 모든 계산 기능은 그대로 동작
-- 권한 요청 없음(카메라·위치·연락처 미사용), 계산 값은 기기 안에서만 처리
+- **도시가스 고지서 사진 자동 입력** — 사진에서 난방 단가·기본요금·사용량을 읽어 채우고, 틀린 값만 고치면 됩니다
+  (Tesseract.js WASM OCR, 기기 안에서만 처리 · 외부 API 키 없음)
+- 권한은 고지서 사진 기능에만 씁니다(카메라 · 앨범 읽기). 위치·연락처·클립보드는 쓰지 않고,
+  계산 값과 입력값은 기기 안에서만 처리합니다
 
 ---
 
@@ -16,7 +19,7 @@
 ```bash
 npm install
 npm run dev        # 로컬 브라우저 개발 서버 (http://localhost:5173)
-npm test           # 계산 회귀 테스트 17건 (네트워크 불필요)
+npm test           # 계산 회귀 17건 + 고지서 파서 14건 (네트워크 불필요)
 npm run build      # 웹 번들(dist/) + 앱인토스 번들(energy-bill-kr.ait) 생성
 ```
 
@@ -43,11 +46,22 @@ energy-bill-toss/
 │  ├─ rates.default.js      ⚠️ 자동 생성 (public/rates.json 사본, 직접 수정 금지)
 │  ├─ ads.js                전면형·보상형 광고 어댑터
 │  ├─ storage.js            localStorage 안전 래퍼 (차단 환경 대비)
+│  ├─ ocr.js                고지서 사진 → 글자 인식 (Tesseract.js, SDK 카메라/앨범 + 파일 선택 대체)
+│  ├─ bill-parse.js         OCR 텍스트 → 단가·기본요금·사용량 (순수 함수)
 │  └─ styles.css            화면 스타일 (라이트/다크 모드)
+├─ public/ocr/
+│  ├─ kor.traineddata.gz    한글 인식 데이터 (저장소에 포함, 1.6MB)
+│  ├─ worker.min.js         OCR 워커 (npm run ocr:sync 로 복사)
+│  └─ core/                 WASM 엔진 SIMD·일반 (npm run ocr:sync 로 복사)
 ├─ scripts/
 │  ├─ sync-rates.mjs        public/rates.json → src/rates.default.js 동기화 + 형식 검증
+│  ├─ sync-ocr-assets.mjs   OCR 자원을 node_modules 에서 public/ocr 로 복사 + 용량 확인
 │  ├─ check-calc.mjs        계산 회귀 테스트 (원본 프로토타입 결과와 대조)
+│  ├─ check-bill-parse.mjs  고지서 파서 테스트 (실제 OCR 출력 형태 고정)
 │  └─ reference-original.mjs 기준값을 뽑은 원본 계산식 (참고용)
+├─ tools/
+│  ├─ make-sample-bill.py   검증용 샘플 도시가스 고지서 이미지 생성
+│  └─ check-browser.cjs     헤드리스 Chrome 으로 OCR·좁은 화면 레이아웃 확인
 ├─ .env.example             광고 그룹 ID 넣는 곳 (.env 는 커밋 금지)
 └─ dist/, *.ait             빌드 산출물 (git 제외)
 ```
@@ -127,6 +141,23 @@ git add public/rates.json src/rates.default.js && git commit -m "rates: 2027년 
 
 > 참고: 새 번들을 콘솔에 다시 올리는 경우에도 `npm test`가 단가표 형식을 먼저 검사하므로 잘못된 JSON이 배포되지 않습니다.
 
+## 3-4. 고지서 사진 자동 입력 (OCR)
+
+도시가스 탭의 **지역 선택 → '고지서 사진으로 자동 입력'** 에서 고지서를 찍거나 앨범에서 고르면,
+기기 안에서 글자를 읽어 **난방 단가(원/MJ) · 월 기본요금 · 사용량(㎥)** 을 채웁니다.
+
+- 인식: Tesseract.js 7 (WASM, `kor` 모델). 엔진·데이터가 번들에 들어 있어 **네트워크 없이** 동작하고,
+  외부 API 키를 쓰지 않습니다. 사진은 서버로 보내지 않습니다.
+- 흐름: 사진 → (회색조·대비 보정) → OCR → `src/bill-parse.js` 가 항목 이름과 값으로 정리 →
+  입력칸에 채우고 **'사진에서 읽음' 표시** → 사용자가 틀린 값만 고치면 그대로 저장·재계산.
+- 파서는 단위 글자가 깨지거나(`원/MJ` → `원/14」)`) 항목 이름을 한 글자 잘못 읽어도(`기본요금` → `기본요급`)
+  값의 범위와 문맥으로 찾아냅니다. 사용량이 없고 열량(MJ)만 있으면 ㎥로 환산합니다.
+- 실패·권한 거부·미지원 기기에서는 **안내 문구만 띄우고 수기 입력을 그대로** 씁니다(계산은 막지 않음).
+- 로컬 검증: `python3 tools/make-sample-bill.py` 로 샘플 고지서를 만들고 `node tools/check-browser.cjs`
+  (puppeteer 필요)로 실제 브라우저에서 인식·레이아웃을 확인합니다.
+- 용량: OCR 자원 약 9MB. 처음 사진을 쓸 때만 지연 로딩하므로 계산기 첫 화면에는 영향이 없습니다
+  (앱 번들 상한은 압축 해제 기준 100MB).
+
 ## 4. 앱인토스 콘솔 연동 · 배포
 
 1. [앱인토스 개발자센터](https://developers-apps-in-toss.toss.im) → 콘솔에서 새 앱을 등록합니다.
@@ -192,14 +223,20 @@ npm run build
 | 항목 | 명령 | 결과 |
 | --- | --- | --- |
 | 계산 회귀(원본 프로토타입 대조) | `npm test` | 17건 통과 |
-| 웹 번들 빌드 | `npm run build:web` | `dist/` 생성 (JS 25.3kB + 지연 로드 SDK 65kB, CSS 7.2kB) |
-| 앱인토스 번들 | `npm run build` | `energy-bill-kr.ait` 생성 (39kB, `rates.json` 포함) |
+| 고지서 파서(실제 OCR 텍스트 고정) | `npm test` | 14건 통과 |
+| 사진 인식 실제 동작(헤드리스 Chrome, 샘플 고지서) | `python3 tools/make-sample-bill.py && node tools/check-browser.cjs` | 1.0초에 3개 값 인식 → 도시가스 85,970원(고지서 청구금액과 일치) |
+| 좁은 화면 글자 잘림(320·360·390px) | `node tools/check-browser.cjs` | 제목·탭 버튼 모두 1줄, 가로 넘침 없음 |
+| 웹 번들 빌드 | `npm run build:web` | `dist/` 생성 (JS 37kB + 지연 로드 OCR 65kB, CSS 9.9kB) |
+| 앱인토스 번들 | `npm run build` | `energy-bill-kr.ait` 생성 (4.7MB, OCR 자원 포함) |
 
 기준값 예시(2026년 12월 단가, 저압·동계 350kWh): 전기 **70,640원**, 서울 80㎥ 도시가스 **85,970원**,
 전기히터 2kW·하루 4시간 추가 시 전기 **+88,110원** vs 같은 열량 가스 **+25,188원**.
 
 ## 8. 개인정보
 
-- 요청하는 권한이 없습니다(`permissions: []`).
+- 권한은 고지서 사진 기능에만 씁니다: `camera`(Device.openCamera), `photos`(Device.getPhotos).
+  위치(`geolocation`)·연락처(`contacts`)·클립보드는 요청하지 않습니다.
+- 고지서 사진과 인식 결과는 **기기 안에서만** 처리하고 서버로 보내지 않으며, 저장하지도 않습니다.
+  (화면에 보이는 미리보기는 현재 화면 안에만 있습니다.)
 - 입력값(사용량·지역 등)은 기기 `localStorage`에만 저장되고 서버로 보내지 않습니다.
 - 외부 통신은 **단가표 조회(GitHub raw)와 광고 노출**뿐이며, 이름·연락처·위치를 수집하지 않습니다.

@@ -45,9 +45,9 @@
       </section>
 
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="elec" role="tab" aria-selected="true">⚡ 전기 누진세</button>
-        <button class="tab-btn" data-tab="gas" role="tab" aria-selected="false">🔥 도시가스</button>
-        <button class="tab-btn" data-tab="vs" role="tab" aria-selected="false">⚖️ 히터 vs 보일러</button>
+        <button class="tab-btn active" data-tab="elec" role="tab" aria-selected="true">전기 누진세</button>
+        <button class="tab-btn" data-tab="gas" role="tab" aria-selected="false">도시가스</button>
+        <button class="tab-btn" data-tab="vs" role="tab" aria-selected="false">히터 vs 보일러</button>
       </div>
 
       <!-- 전기요금 탭 -->
@@ -97,8 +97,28 @@
           <h2>지역 선택 <span class="badge" id="gas-period"></span></h2>
           <div class="preset-grid" id="gas-regions" style="grid-template-columns: repeat(3, 1fr)"></div>
 
-          <div class="input-row">
-            <label for="gas-m3">이번 달 가스 사용량</label>
+          <!-- 고지서 사진으로 단가·기본요금·사용량을 한 번에 채우는 영역 -->
+          <div class="ocr-card" id="ocr-card">
+            <div class="ocr-head">
+              <div class="ocr-title">📷 고지서 사진으로 자동 입력</div>
+              <div class="ocr-sub">
+                고지서를 찍으면 난방 단가·기본요금·사용량을 읽어 채워 드려요. 사진은 기기 안에서만
+                처리되고 저장·전송되지 않아요.
+              </div>
+            </div>
+            <div class="ocr-actions">
+              <button type="button" class="ocr-btn primary" id="ocr-camera">고지서 찍기</button>
+              <button type="button" class="ocr-btn" id="ocr-album">앨범에서 고르기</button>
+            </div>
+            <div class="ocr-progress" id="ocr-progress" hidden>
+              <div class="ocr-bar"><span id="ocr-bar-fill"></span></div>
+              <div class="ocr-progress-text" id="ocr-progress-text">고지서 글자 읽는 중…</div>
+            </div>
+            <div class="ocr-result" id="ocr-result" hidden></div>
+          </div>
+
+          <div class="input-row" id="row-gas-m3">
+            <label for="gas-m3">이번 달 가스 사용량<span class="ocr-tag" id="tag-gas-m3" hidden>사진에서 읽음</span></label>
             <div class="num-box">
               <input type="number" id="gas-m3" min="0" max="1000" step="1" value="80" inputmode="numeric" />
               <span>㎥</span>
@@ -106,15 +126,15 @@
           </div>
           <input type="range" class="gas-range" id="gas-range" min="0" max="300" step="1" value="80" aria-label="가스 사용량" />
 
-          <div class="input-row">
-            <label for="gas-unit">난방 단가 (부가세 별도)</label>
+          <div class="input-row" id="row-gas-unit">
+            <label for="gas-unit">난방 단가 (부가세 별도)<span class="ocr-tag" id="tag-gas-unit" hidden>사진에서 읽음</span></label>
             <div class="num-box">
               <input type="number" id="gas-unit" step="0.0001" value="22.5268" inputmode="decimal" />
               <span>원/MJ</span>
             </div>
           </div>
-          <div class="input-row">
-            <label for="gas-base">월 기본요금</label>
+          <div class="input-row" id="row-gas-base">
+            <label for="gas-base">월 기본요금<span class="ocr-tag" id="tag-gas-base" hidden>사진에서 읽음</span></label>
             <div class="num-box">
               <input type="number" id="gas-base" step="10" value="1250" inputmode="numeric" />
               <span>원</span>

@@ -14,6 +14,8 @@ import { DEFAULT_RATES, findNewerRates } from './rates.js';
 import { calcElec, calcGas, compareAppliance, buildSavingScenarios } from './calc.js';
 import { store } from './storage.js';
 import { createAdManager } from './ads.js';
+import { isOcrSupported, pickBillPhoto, readBillPhoto } from './ocr.js';
+import { summarizeFields } from './bill-parse.js';
 
 let rates = DEFAULT_RATES;
 let ratesSource = { id: 'bundled', label: '내장 기본값' };
@@ -21,6 +23,8 @@ let ratesSource = { id: 'bundled', label: '내장 기본값' };
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 const rateText = (n) => `${Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 4 })}`;
+/** 2026-12-01 → 2026.12.01 (좁은 화면에서 상태줄이 두 줄로 넘어가지 않게) */
+const shortDate = (value) => String(value || '').replace(/-/g, '.');
 
 const K = {
   volt: 'eb_volt',
@@ -375,9 +379,9 @@ async function refreshRates({ manual = false } = {}) {
     const found = await findNewerRates(rates);
     if (found) {
       applyRates(found.rates, { id: found.sourceId, label: found.label });
-      paintRatesStatus(`최신 단가 적용 · ${rates.period} (기준일 ${rates.updatedAt})`, false);
+      paintRatesStatus(`최신 단가 적용 · ${rates.period} (${shortDate(rates.updatedAt)} 기준)`, false);
     } else {
-      paintRatesStatus(`최신 단가 사용 중 · ${rates.period} (기준일 ${rates.updatedAt})`, false);
+      paintRatesStatus(`최신 단가 사용 중 · ${rates.period} (${shortDate(rates.updatedAt)} 기준)`, false);
     }
   } catch {
     paintRatesStatus(`내장 단가로 계산 중 · ${rates.period}`, true);
@@ -445,6 +449,7 @@ gasInput.addEventListener('input', () => {
   state.gasM3 = Math.max(0, Number(gasInput.value) || 0);
   gasRange.value = Math.min(300, state.gasM3);
   save('gasM3', state.gasM3);
+  setOcrTag('gasM3', false);
   render();
 });
 gasRange.addEventListener('input', () => {
@@ -457,14 +462,196 @@ gasUnitInput.addEventListener('input', () => {
   state.gasUnit = Math.max(0, Number(gasUnitInput.value) || 0);
   markCustomRegion();
   save('gasUnit', state.gasUnit);
+  setOcrTag('gasUnit', false);
   render();
 });
 gasBaseInput.addEventListener('input', () => {
   state.gasBase = Math.max(0, Number(gasBaseInput.value) || 0);
   markCustomRegion();
   save('gasBase', state.gasBase);
+  setOcrTag('gasBase', false);
   render();
 });
+
+/* ------------------------------------------------------------------ */
+/* 고지서 사진으로 자동 입력                                            */
+/* ------------------------------------------------------------------ */
+
+const OCR_TAGS = { gasUnit: 'tag-gas-unit', gasBase: 'tag-gas-base', gasM3: 'tag-gas-m3' };
+
+/** 입력칸에 '사진에서 읽음' 표시를 켜고 끕니다. */
+function setOcrTag(key, on) {
+  const tag = $(OCR_TAGS[key]);
+  if (!tag) return;
+  tag.hidden = !on;
+  const row = tag.closest('.input-row');
+  if (row) row.classList.toggle('is-ocr', on);
+}
+
+function clearOcrTags() {
+  Object.keys(OCR_TAGS).forEach((key) => setOcrTag(key, false));
+}
+
+const OCR_MESSAGES = {
+  'not-found': '고지서 글자를 읽지 못했어요. 밝은 곳에서 고지서 전체가 나오도록 다시 찍어 보세요.',
+  unsupported: '이 기기에서는 사진 인식을 쓸 수 없어요. 아래에 단가와 기본요금을 직접 입력해 주세요.',
+  permission: '사진·카메라 권한이 없어 사진을 가져오지 못했어요. 토스 앱 하단의 권한 설정에서 허용하시거나, 단가를 직접 입력해 주세요.',
+  'read-failed': '사진을 열지 못했어요. 다른 사진으로 다시 시도해 주세요.',
+  failed: '사진을 가져오지 못했어요. 다시 시도해 주세요.',
+  error: '사진을 읽는 중 문제가 생겼어요. 다시 시도하거나 단가를 직접 입력해 주세요.',
+};
+
+function initBillOcr() {
+  const card = $('ocr-card');
+  const btnCamera = $('ocr-camera');
+  const btnAlbum = $('ocr-album');
+  const progressBox = $('ocr-progress');
+  const barFill = $('ocr-bar-fill');
+  const progressText = $('ocr-progress-text');
+  const resultBox = $('ocr-result');
+  if (!card || !btnCamera || !btnAlbum || !resultBox) return;
+
+  const supported = isOcrSupported();
+  if (!supported) {
+    btnCamera.disabled = true;
+    btnAlbum.disabled = true;
+    resultBox.hidden = false;
+    resultBox.innerHTML = `<p class="ocr-msg warn">${OCR_MESSAGES.unsupported}</p>`;
+    return;
+  }
+
+  const setBusy = (busy) => {
+    btnCamera.disabled = busy;
+    btnAlbum.disabled = busy;
+    progressBox.hidden = !busy;
+    if (busy) {
+      barFill.style.width = '5%';
+      progressText.textContent = '사진 준비 중…';
+    }
+  };
+
+  const showMessage = (text) => {
+    resultBox.hidden = false;
+    resultBox.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'ocr-msg warn';
+    p.textContent = text;
+    resultBox.appendChild(p);
+  };
+
+  /** 인식한 값을 입력칸과 계산에 반영합니다. */
+  const applyFields = (fields) => {
+    if (fields.heatRate) {
+      state.gasUnit = Math.round(fields.heatRate.value * 10000) / 10000;
+      gasUnitInput.value = state.gasUnit;
+      save('gasUnit', state.gasUnit);
+      setOcrTag('gasUnit', true);
+    }
+    if (fields.baseFee) {
+      state.gasBase = Math.round(fields.baseFee.value);
+      gasBaseInput.value = state.gasBase;
+      save('gasBase', state.gasBase);
+      setOcrTag('gasBase', true);
+    }
+    if (fields.usageM3) {
+      state.gasM3 = Math.round(fields.usageM3.value * 10) / 10;
+      gasInput.value = state.gasM3;
+      gasRange.value = Math.min(300, state.gasM3);
+      save('gasM3', state.gasM3);
+      setOcrTag('gasM3', true);
+    }
+    markCustomRegion();
+    render();
+  };
+
+  const showSuccess = (fields, imageUrl) => {
+    const summary = summarizeFields(fields);
+    const missing = [
+      ['heatRate', '난방 단가'],
+      ['baseFee', '기본요금'],
+      ['usageM3', '사용량'],
+    ]
+      .filter(([key]) => !fields[key])
+      .map(([, label]) => label);
+
+    resultBox.hidden = false;
+    resultBox.innerHTML = `
+      <div class="ocr-ok">사진에서 ${summary.length}개 값을 채웠어요</div>
+      <ul class="ocr-list">
+        ${summary
+          .map(
+            (item) => `<li><span>${item.label}</span><b>${item.text}</b>${
+              item.derived ? '<em>열량에서 환산</em>' : ''
+            }</li>`,
+          )
+          .join('')}
+      </ul>
+      <p class="ocr-hint">틀린 값만 고쳐 주세요. 고친 값은 그대로 저장되고 다시 계산돼요.${
+        missing.length ? ` ${missing.join('·')} 값은 읽지 못했어요. 직접 입력해 주세요.` : ''
+      }</p>
+    `;
+    if (imageUrl) {
+      const thumb = document.createElement('img');
+      thumb.src = imageUrl;
+      thumb.alt = '읽은 고지서 사진';
+      thumb.className = 'ocr-thumb';
+      resultBox.appendChild(thumb);
+    }
+  };
+
+  const showFailure = (res) => {
+    resultBox.hidden = false;
+    resultBox.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'ocr-msg warn';
+    p.textContent = OCR_MESSAGES[res.reason] || OCR_MESSAGES.error;
+    resultBox.appendChild(p);
+
+    if (res.text && res.text.trim()) {
+      const details = document.createElement('details');
+      details.className = 'ocr-text';
+      const summary = document.createElement('summary');
+      summary.textContent = '사진에서 읽은 글자 보기';
+      const pre = document.createElement('pre');
+      pre.textContent = res.text.trim();
+      details.append(summary, pre);
+      resultBox.appendChild(details);
+    }
+  };
+
+  const run = async (mode) => {
+    clearOcrTags();
+    resultBox.hidden = true;
+    resultBox.innerHTML = '';
+    setBusy(true);
+
+    const picked = await pickBillPhoto(mode);
+    if (!picked.ok) {
+      setBusy(false);
+      if (picked.reason !== 'canceled') showMessage(OCR_MESSAGES[picked.reason] || OCR_MESSAGES.error);
+      return;
+    }
+
+    const res = await readBillPhoto(picked.dataUrl, {
+      heatContentMjPerM3: rates.gas.heatContentMjPerM3,
+      onProgress: ({ label, progress }) => {
+        progressText.textContent = `${label}… ${Math.round(progress * 100)}%`;
+        barFill.style.width = `${Math.max(5, Math.round(progress * 100))}%`;
+      },
+    });
+
+    setBusy(false);
+    if (res.ok && res.fields) {
+      applyFields(res.fields);
+      showSuccess(res.fields, picked.dataUrl);
+    } else {
+      showFailure(res);
+    }
+  };
+
+  btnCamera.addEventListener('click', () => run('camera'));
+  btnAlbum.addEventListener('click', () => run('album'));
+}
 
 const appHours = $('app-hours');
 appHours.value = state.appH;
@@ -487,5 +674,6 @@ buildPresets();
 paintRatesMeta();
 paintRatesStatus(`내장 단가로 즉시 계산 · ${rates.period}`, false);
 render();
+initBillOcr();
 initAds();
 refreshRates();

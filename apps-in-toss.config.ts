@@ -11,7 +11,15 @@ import { defineConfig } from '@apps-in-toss/web-framework/config';
 export default defineConfig({
   appName: 'energy-bill-kr',
   webView: {},
-  // 권한이 필요 없는 계산기입니다. (카메라·위치·연락처 등 접근하지 않음)
-  permissions: [],
+  /**
+   * 고지서 사진으로 단가·기본요금을 읽어 오는 기능에만 쓰는 권한입니다.
+   *   camera : Device.openCamera — 고지서 촬영
+   *   photos : Device.getPhotos  — 앨범에서 고지서 사진 고르기
+   * 사진은 기기 안에서만 처리하고 서버로 보내지 않습니다. 위치·연락처·클립보드는 쓰지 않습니다.
+   */
+  permissions: [
+    { name: 'camera', access: 'access' },
+    { name: 'photos', access: 'read' },
+  ],
   webBundleDir: 'dist',
 });
