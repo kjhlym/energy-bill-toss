@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)" />
+    <title>겨울 난방·전기요금 계산기</title>
+    <meta
+      name="description"
+      content="한전 주택용 누진제와 도시가스 단가로 이번 달 전기·가스 요금을 계산하고, 전열기와 보일러 비용을 비교합니다."
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1 class="title">⚡ 겨울 난방·전기요금 계산기</h1>
+          <div class="sub" id="period-line">한전 누진제 · 도시가스 단가 기준</div>
+        </div>
+        <span class="badge">rates.json</span>
+      </header>
+
+      <div class="rates-bar" id="rates-bar">
+        <span id="rates-status"><span class="dot"></span>단가 불러오는 중…</span>
+        <button type="button" id="rates-refresh">단가 새로고침</button>
+      </div>
+
+      <section class="summary-card">
+        <div class="summary-top">
+          <span class="summary-label">이번 달 예상 공과금 합계</span>
+          <span class="summary-total" id="sum-total">0원</span>
+        </div>
+        <div class="summary-split">
+          <div class="split-item">
+            <div class="k">⚡ 전기요금</div>
+            <div class="v" id="sum-elec">0원</div>
+          </div>
+          <div class="split-item">
+            <div class="k">🔥 도시가스</div>
+            <div class="v" id="sum-gas">0원</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="elec" role="tab" aria-selected="true">⚡ 전기 누진세</button>
+        <button class="tab-btn" data-tab="gas" role="tab" aria-selected="false">🔥 도시가스</button>
+        <button class="tab-btn" data-tab="vs" role="tab" aria-selected="false">⚖️ 히터 vs 보일러</button>
+      </div>
+
+      <!-- 전기요금 탭 -->
+      <div class="panel active" id="panel-elec" role="tabpanel">
+        <div class="card">
+          <h2>계약 조건</h2>
+          <div class="seg" id="seg-volt"></div>
+          <div class="seg" id="seg-season"></div>
+          <div class="input-row">
+            <label for="elec-kwh">월 전력 사용량</label>
+            <div class="num-box">
+              <input type="number" id="elec-kwh" min="0" max="3000" step="10" value="350" inputmode="numeric" />
+              <span>kWh</span>
+            </div>
+          </div>
+          <input type="range" id="elec-range" min="0" max="1200" step="10" value="350" aria-label="월 전력 사용량" />
+
+          <div class="tier-bar">
+            <div class="tier-seg t1" id="bar-t1"></div>
+            <div class="tier-seg t2" id="bar-t2"></div>
+            <div class="tier-seg t3" id="bar-t3"></div>
+          </div>
+          <div class="tier-legend">
+            <span id="tier-status"></span>
+            <span id="tier-next"></span>
+          </div>
+
+          <div class="alert-tip" id="elec-tip"></div>
+
+          <table class="receipt" id="elec-receipt"></table>
+
+          <!-- 보상형 광고 위치: 절감 시나리오(부가 기능)를 광고 시청 후에 열어 줍니다.
+               광고를 못 보는 환경에서는 카드 자체가 숨겨지고 계산 기능은 그대로 동작합니다. -->
+          <div class="reward-card" id="reward-card" hidden>
+            <div class="reward-head">
+              <span>🎁 광고 한 편 보면 <b>우리집 절감 시나리오</b>를 계산해 드려요</span>
+              <button type="button" class="reward-btn" id="reward-btn">광고 보고 열기</button>
+            </div>
+            <div class="scenario-list" id="scenario-list" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 도시가스 탭 -->
+      <div class="panel" id="panel-gas" role="tabpanel">
+        <div class="card">
+          <h2>지역 선택 <span class="badge" id="gas-period"></span></h2>
+          <div class="preset-grid" id="gas-regions" style="grid-template-columns: repeat(3, 1fr)"></div>
+
+          <div class="input-row">
+            <label for="gas-m3">이번 달 가스 사용량</label>
+            <div class="num-box">
+              <input type="number" id="gas-m3" min="0" max="1000" step="1" value="80" inputmode="numeric" />
+              <span>㎥</span>
+            </div>
+          </div>
+          <input type="range" class="gas-range" id="gas-range" min="0" max="300" step="1" value="80" aria-label="가스 사용량" />
+
+          <div class="input-row">
+            <label for="gas-unit">난방 단가 (부가세 별도)</label>
+            <div class="num-box">
+              <input type="number" id="gas-unit" step="0.0001" value="22.5268" inputmode="decimal" />
+              <span>원/MJ</span>
+            </div>
+          </div>
+          <div class="input-row">
+            <label for="gas-base">월 기본요금</label>
+            <div class="num-box">
+              <input type="number" id="gas-base" step="10" value="1250" inputmode="numeric" />
+              <span>원</span>
+            </div>
+          </div>
+
+          <div class="alert-tip gas" id="gas-tip"></div>
+
+          <table class="receipt" id="gas-receipt"></table>
+        </div>
+      </div>
+
+      <!-- 전열기 vs 보일러 비교 탭 -->
+      <div class="panel" id="panel-vs" role="tabpanel">
+        <div class="card">
+          <h2>전열기 1대 더 틀면 전기세 얼마나 오를까?</h2>
+          <div class="preset-grid" id="preset-grid"></div>
+
+          <div class="input-row">
+            <label for="app-hours">하루 사용 시간</label>
+            <div class="num-box">
+              <input type="number" id="app-hours" min="1" max="24" value="4" inputmode="numeric" />
+              <span>시간/일</span>
+            </div>
+          </div>
+
+          <div class="vs-box" id="vs-result"></div>
+          <p class="foot-note">
+            * 현재 전기 탭에 입력한 사용량(누진 구간)에 전열기 사용량이 그대로 얹혔을 때 늘어나는 추가 전기요금과,
+            같은 열량(kWh → MJ, 보일러 효율은 rates.json 값)을 도시가스로 냈을 때의 비용을 비교합니다.
+          </p>
+        </div>
+      </div>
+
+      <p class="foot-note" id="source-note"></p>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
