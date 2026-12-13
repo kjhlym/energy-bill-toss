@@ -147,12 +147,22 @@ git add public/rates.json src/rates.default.js && git commit -m "rates: 2027년 
 
 ### 광고 그룹 ID 연결
 
+콘솔 > 인앱 광고에서 발급받은 그룹 ID는 **`src/ads.js`의 기본값과 `.env` 양쪽에 들어 있습니다**(2026-12-14 생성).
+
+| 종류 | 광고 그룹 ID |
+| --- | --- |
+| 전면형 (`전면형 광고 1차`) | `ait.v2.live.1c851192e30a410c` |
+| 리워드 (`리워드 광고 1차`) | `ait.v2.live.7d8fe7fc5a9c4efc` |
+
 ```bash
-cp .env.example .env
+cp .env.example .env   # 아래 두 줄을 넣으면 기본값을 덮어씁니다
 # VITE_AIT_INTERSTITIAL_AD_GROUP_ID=발급받은-전면형-ID
 # VITE_AIT_REWARDED_AD_GROUP_ID=발급받은-보상형-ID
 npm run build
 ```
+
+`.env`는 `.gitignore`에 있어 저장소에 올라가지 않으므로, 새로 클론해 빌드해도 `src/ads.js`의 기본값으로 같은 그룹 ID가 쓰입니다.
+> 2026-12-26부터는 자연 유입 방문자 500명을 모은 미니앱만 광고를 운영할 수 있습니다(콘솔 공지). 그 전까지는 광고 그룹이 있어도 노출이 제한됩니다.
 
 `.env`는 `.gitignore`에 있어 저장소에 올라가지 않습니다. 값이 없으면 SDK 문서의 테스트 ID(`ait-ad-test-*`)가 쓰입니다.
 
