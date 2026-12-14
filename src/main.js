@@ -310,6 +310,9 @@ async function initAds() {
   }
 
   card.hidden = false;
+  // 광고가 열릴 수 있는 지점(탭 전환)을 탭 바로 아래 안내로 미리 알려 줍니다.
+  const notice = $('ad-notice');
+  if (notice) notice.hidden = false;
   if (scenarioUnlocked) btn.textContent = '오늘 다시 보기';
   ads.preload('interstitial');
   ads.preload('rewarded');
@@ -394,6 +397,33 @@ async function refreshRates({ manual = false } = {}) {
 
 let tabSwitchCount = 0;
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function showAdToast(text) {
+  const el = $('ad-toast');
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = false;
+}
+
+function hideAdToast() {
+  const el = $('ad-toast');
+  if (el) el.hidden = true;
+}
+
+/**
+ * 탭을 옮길 때의 전면 광고.
+ * - 광고가 실제로 열릴 때만 동작하고, 열기 직전에 "잠시 후 전면 광고가 표시됩니다" 안내를 먼저 보여 줍니다.
+ * - 광고를 닫으면 보던 화면으로 그대로 돌아옵니다.
+ */
+async function showTabInterstitial() {
+  if (!ads.willShowInterstitial()) return;
+  showAdToast('잠시 후 전면 광고가 표시됩니다 · 광고를 닫으면 보던 화면으로 돌아옵니다');
+  await sleep(1200);
+  await ads.showInterstitialIfDue();
+  hideAdToast();
+}
+
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -406,8 +436,9 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     $('panel-' + btn.dataset.tab).classList.add('active');
 
     // [전면형 광고 위치] 사용자가 화면을 두 번 이상 옮겨 다닌 뒤부터, 3분 간격으로만 노출합니다.
+    // 광고 전에는 위 .ad-notice 와 안내 띠로 미리 알립니다.
     tabSwitchCount += 1;
-    if (tabSwitchCount >= 2) ads.showInterstitialIfDue();
+    if (tabSwitchCount >= 2) showTabInterstitial();
   });
 });
 

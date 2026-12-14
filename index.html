@@ -50,6 +50,16 @@
         <button class="tab-btn" data-tab="vs" role="tab" aria-selected="false">히터 vs 보일러</button>
       </div>
 
+      <!-- 광고 안내: 전면 광고가 열릴 수 있는 지점을 탭 바로 아래에서 미리 알립니다.
+           광고를 쓸 수 없는 환경에서는 숨겨집니다. -->
+      <p class="ad-notice" id="ad-notice" hidden>
+        <span class="ad-tag">광고</span>
+        <span>
+          <b>히터 vs 보일러</b> 등 탭을 2번 이상 옮기면 <b>전면 광고</b>가 표시될 수 있어요.
+          광고를 닫으면 보던 계산 화면으로 바로 돌아옵니다.
+        </span>
+      </p>
+
       <!-- 전기요금 탭 -->
       <div class="panel active" id="panel-elec" role="tabpanel">
         <div class="card">
@@ -85,6 +95,10 @@
             <div class="reward-head">
               <span>🎁 광고 한 편 보면 <b>우리집 절감 시나리오</b>를 계산해 드려요</span>
               <button type="button" class="reward-btn" id="reward-btn">광고 보고 열기</button>
+            </div>
+            <div class="reward-hint">
+              버튼을 누르면 보상형 광고가 열려요. 끝까지 보면 절감 시나리오가 열리고, 광고를 못 보는
+              환경에서는 이 카드가 숨겨진 채 계산만 동작합니다.
             </div>
             <div class="scenario-list" id="scenario-list" hidden></div>
           </div>
@@ -171,6 +185,9 @@
 
       <p class="foot-note" id="source-note"></p>
     </div>
+
+    <!-- 광고가 곧 열린다는 것을 알려 주는 안내 띠 -->
+    <div class="ad-toast" id="ad-toast" role="status" aria-live="polite" hidden></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

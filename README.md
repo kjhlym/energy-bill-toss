@@ -202,8 +202,16 @@ npm run build
 | 위치 | 파일 · 함수 | 설명 |
 | --- | --- | --- |
 | 광고 어댑터 | `src/ads.js` `createAdManager()` | `Ads.loadFullScreenAd` → `Ads.showFullScreenAd` 순서 보장, `isSupported()` 확인, 실패해도 앱 기능 유지 |
-| 전면형(Interstitial) | `src/main.js` 탭 전환 핸들러 | 사용자가 탭을 2회 이상 옮긴 뒤, 같은 광고는 **3분 간격**으로만 노출 (`showInterstitialIfDue`) |
+| 전면형(Interstitial) | `src/main.js` 탭 전환 핸들러 | 사용자가 탭을 2회 이상 옮긴 뒤, 같은 광고는 **3분 간격**으로만 노출 (`showTabInterstitial` → `showInterstitialIfDue`) |
 | 보상형(Rewarded) | `src/main.js` `initAds()` + `#reward-btn` | 광고를 끝까지 본 경우(`userEarnedReward`)에만 **절감 시나리오**를 열어 줍니다. `dismissed`만으로는 지급하지 않습니다 |
+
+### 광고 노출 전 안내 (2026-12-15 출시 검토 반영)
+
+> 반려 사유: "유저가 예상하기 어려운 시점에 광고가 노출돼요. 광고 노출 전에 유저가 인지할 수 있도록 CTA 문구나 UI를 추가해 주세요."
+
+- **탭 바로 아래 상시 안내** (`#ad-notice`): "히터 vs 보일러 등 탭을 2번 이상 옮기면 전면 광고가 표시될 수 있어요. 광고를 닫으면 보던 계산 화면으로 바로 돌아옵니다." — 광고를 쓸 수 있는 환경에서만 표시됩니다.
+- **광고 직전 안내 띠** (`#ad-toast`): `ads.willShowInterstitial()` 로 실제 노출 여부를 먼저 확인하고, 열리기 1.2초 전에 "잠시 후 전면 광고가 표시됩니다"를 띄웁니다. 광고가 열리지 않으면 띠도 뜨지 않습니다.
+- **보상형 카드**: 버튼 문구(`광고 보고 열기`)와 함께 "버튼을 누르면 보상형 광고가 열려요" 안내 줄(`.reward-hint`)을 상시 표시합니다.
 
 - 광고가 지원되지 않는 환경(브라우저 미리보기, 구버전 토스 앱, `1005` 제한 지면)에서는 **보상형 카드가 숨겨지고**
   계산 기능은 광고 없이 그대로 동작합니다.
